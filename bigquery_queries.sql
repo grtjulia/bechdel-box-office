@@ -36,7 +36,7 @@ WITH base AS (
     DIV(year, 10) * 10 AS decade,
     clean_test,
     binary AS bechdel_result,
-    IF(binary = 'PASS', 1, 0) AS passes,
+    IF(binary = 'PASS', 1.0, 0.0) AS passes,
     -- where in the test the movie stops
     CASE clean_test
       WHEN 'nowomen' THEN '1. Fewer than 2 named women'
@@ -51,15 +51,29 @@ WITH base AS (
   FROM `bechdel_raw.movies`
   WHERE intgross_2013 IS NOT NULL
     AND domgross_2013 IS NOT NULL
-)
+),
+quartiles AS (
 SELECT
   *,
+  -- "roi" = box-office-to-budget ratio (gross / budget). NOT profit or investor return:
+  -- it ignores marketing, distribution and the cinemas' share. Name kept for the dashboard.
   SAFE_DIVIDE(world_gross_m_usd, budget_m_usd) AS roi,
   LN(budget_m_usd) AS log_budget,
   SAFE.LN(world_gross_m_usd) AS log_gross,
   -- budget quartiles (same idea as the budget tiers in the scouting mart)
   NTILE(4) OVER (ORDER BY budget_m_usd) AS budget_quartile
-FROM base;
+FROM base
+)
+SELECT
+  *,
+  -- readable labels for the dashboard
+  CASE budget_quartile
+    WHEN 1 THEN '1. Low budget (under $16M)'
+    WHEN 2 THEN '2. Mid-low ($16-37M)'
+    WHEN 3 THEN '3. Mid-high ($37-79M)'
+    WHEN 4 THEN '4. High budget ($79M+)'
+  END AS budget_group
+FROM quartiles;
 
 
 -- ---------------------------------------------------------------------
@@ -106,6 +120,8 @@ ORDER BY decade;
 
 -- ---------------------------------------------------------------------
 -- 4) Mart: the hypothesis — same budget quartile, PASS vs FAIL
+--    Note: APPROX_QUANTILES gives APPROXIMATE medians (Python uses exact ones),
+--    and NTILE(4) can split tied budgets differently from pandas qcut (2 movies differ).
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE TABLE `bechdel_marts.mart_budget_quartile_comparison` AS
 SELECT
