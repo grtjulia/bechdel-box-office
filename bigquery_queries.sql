@@ -178,7 +178,7 @@ ORDER BY ABS(r) DESC;
 
 
 -- ---------------------------------------------------------------------
--- 7) (Bonus) BigQuery ML: logistic regression — can budget/year predict PASS?
+-- 7) (Bonus) BigQuery ML: logistic regression — can budget, year and box office predict PASS?
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE MODEL `bechdel_marts.model_pass_logistic`
 OPTIONS (model_type = 'logistic_reg', input_label_cols = ['passes']) AS
